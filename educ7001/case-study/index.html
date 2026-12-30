@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Case Study · EDUC7001</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#fcf2e9;color:#102f51;font:18px Arial,sans-serif;display:grid;place-items:center;min-height:100svh;padding:26px}main{width:min(100%,485px)}header{font-size:15px;font-weight:bold;letter-spacing:.12em}h1{font-size:clamp(44px,10vw,76px);margin:20px 0 24px;letter-spacing:-.05em}h1:after{content:".";color:#dd601f}form{border-top:3px dotted #ef9b6b;padding-top:10px}label{display:block;margin:21px 0 8px;font-weight:bold}input,button{width:100%;font:inherit;padding:15px;border-radius:6px;border:1px solid #7192a4;background:white;color:#102f51}button{background:#0d3a74;color:white;border:none;margin-top:24px;cursor:pointer;font-weight:bold}button:disabled{opacity:.65}p{font-size:15px;line-height:1.5}#msg{color:#9e3217;min-height:24px}</style>
+<main><a href="../../" style="display:inline-block;color:inherit;margin-bottom:36px;font-size:16px">← Teaching Atelier</a><header>EDUC7001 &nbsp; / &nbsp; SESSION 5</header><h1>Case Study</h1><form><label for="who">Your name</label><input id="who" required maxlength="80" autocomplete="off" pattern=".*\S.*"><label for="key">Class code</label><input id="key" type="password" required autocomplete="off" spellcheck="false"><button>Open slides</button><p>Your name and responses stay in this browser. Download your work before leaving a shared device.</p><p id="msg" role="status"></p></form></main>
+<script type="module">
+const form=document.querySelector('form'),msg=document.querySelector('#msg'),btn=form.querySelector('button');
+let payload;
+form.onsubmit=async e=>{
+e.preventDefault();btn.disabled=true;msg.textContent='Opening slides…';
+try{
+if(!payload){const result=await Promise.all([0,1,2,3].map(async n=>{const r=await fetch('./lesson'+n+'.bin');if(!r.ok)throw Error('download');return r.arrayBuffer()}));payload=new Uint8Array(await new Blob(result).arrayBuffer())}
+const code=document.querySelector('#key').value.toUpperCase().replace(/[-\s]/g,'');
+const c=crypto.subtle,material=await c.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+const key=await c.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:payload.slice(0,16),iterations:600000},material,{name:'AES-GCM',length:256},false,['decrypt']);
+const data=await c.decrypt({name:'AES-GCM',iv:payload.slice(16,28)},key,payload.subarray(28));
+const html=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+const person=document.querySelector('#who').value.trim();
+document.open();document.write(html);document.close();
+const info=document.querySelector('#notes-dialog .modal-text');if(info){const entry=document.createElement('p');entry.textContent='Student · '+person;info.prepend(entry)}
+}catch(err){msg.textContent=err.name==='OperationError'?'Check your class code and try again.':'Unable to load slides. Check your connection and use a recent browser.';btn.disabled=false}
+};
+</script></html>
